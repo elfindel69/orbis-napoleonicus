@@ -135,3 +135,4 @@ mark{background:light-dark(#f6e7a8,#6b5a17);color:inherit}
 .tl-all summary::after{content:" ▸";color:var(--gold-ink)}.tl-all[open] summary::after{content:" ▾"}
 .intro{font-size:18.5px}
 .infobox .portrait{width:100%;border-radius:6px;display:block;margin-bottom:10px}
+.ib-name span{font-size:16px;font-weight:500}

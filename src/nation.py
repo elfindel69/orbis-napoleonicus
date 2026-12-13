@@ -121,7 +121,12 @@ def render(c, cfg, SRC, OUT, HERE, TMP, link_events):
         row('Government', f'{E(g1.strip())}<small>{E(g2.strip()[:1].upper() + g2.strip()[1:])}.</small>', True)
     else:
         row('Government', gov)
-    row('Legislature', fields.get('Legislative Body', ''))
+    leg = fields.get('Legislative Body', '')
+    m = re.match(r'^(.*?)\s*\((.*)\)$', leg)
+    if m:
+        row('Legislature', f'{E(m.group(1))}:<br>{E(m.group(2))}', True)
+    else:
+        row('Legislature', leg)
     row('Area', fields.get('Surface Area', ''))
     row('Population', fields.get('Population', ''))
     row('Currency', fields.get('Currency', ''))
@@ -136,7 +141,9 @@ def render(c, cfg, SRC, OUT, HERE, TMP, link_events):
     people = hs_card + person(hog, cfg.get('gov_title', 'Head of government'), hg_name, hg_party)
     symbols = ''.join(f'<figure><img src="{s}" alt="{a}"><figcaption>{a}</figcaption></figure>' for s, a in ((flag, 'Flag'), (coa, 'Coat of arms')) if s)
     official = fields.get('Official Name', c['display'])
-    box = (f'<aside class="infobox"><p class="ib-name">{E(official)}</p><div class="symbols">{symbols}</div>'
+    m = re.match(r'^(.*?)\s*\((.*)\)$', official)
+    off_html = f'{E(m.group(1))}<br><span>({E(m.group(2))})</span>' if m else E(official)
+    box = (f'<aside class="infobox"><p class="ib-name">{off_html}</p><div class="symbols">{symbols}</div>'
            f'<div class="people">{people}</div><table>{"".join(rows)}</table></aside>')
     return box, h, fields
 
