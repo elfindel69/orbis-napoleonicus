@@ -211,3 +211,20 @@ TL_ALIAS = {
 
 # States on the 2025 map that have no row in the List of Leaders 2025 (provisional values shown as such).
 EXTRA_COUNTRIES = []
+
+# Detailed nation pages: country name in the List of Leaders -> sheet and media.
+# Paths are relative to the sources folder, except anthem and pm_photo (relative to src/).
+NATION_SHEETS = {
+    'France': dict(docx='Nations/France/France.docx',
+                   flag='Flags/State Flag of France.png', coa='Flags/Bonaparte Grand COA.png',
+                   head_portrait='Nations/France/Imperial family/Portraits/Napoleon VII.png', head_title='Emperor',
+                   head_name='Napoleon VII',
+                   # the Napoleon VII portrait carries a caption band at the bottom: keep the top 1410 px
+                   crop={'Napoleon VII': 1410},
+                   pm_photo='assets/france/bayrou.jpg', gov_title='Prime Minister',
+                   portraits='Nations/France/Imperial family/Portraits',
+                   family_dir='Nations/France/Imperial family',
+                   family_docs=['House Bonaparte', 'Imperial Family - 2025', 'Empress Diane'],
+                   anthem='assets/france/chant-du-depart.mp3',
+                   anthem_credit='Georges Thill and the Musique de la Garde républicaine'),
+}

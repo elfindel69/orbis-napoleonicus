@@ -3,7 +3,8 @@ Usage: python3 -I build.py <sources dir> <out dir>"""
 import html, json, os, re, shutil, subprocess, sys, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parse_tl import parse
-from content import ERAS, EVENTS, MAPS, MAP_ALIAS, LONG_NAME, TL_ALIAS, EXTRA_COUNTRIES
+from content import ERAS, EVENTS, MAPS, MAP_ALIAS, LONG_NAME, TL_ALIAS, EXTRA_COUNTRIES, NATION_SHEETS
+import nation
 import docx, unicodedata
 from docx.table import Table
 from docx.text.paragraph import Paragraph
@@ -78,6 +79,25 @@ def linkify(text, entry_year, skip=None):
     return ''.join(out)
 
 
+def link_titles(h, name=None):
+    # Link mentions of other events, once each, outside tags
+    for v in EVENTS:
+        if name and v.get('doc') == name:
+            continue
+        for title in {v['title'], v['title'].replace('The ', '')}:
+            pat = re.compile(r'(?<![\w>])(' + re.escape(title) + r')(?![\w<])')
+            m = None
+            for mm in pat.finditer(h):
+                before = h[:mm.start()]
+                if before.rfind('<a ') <= before.rfind('</a>') and before.rfind('<') < before.rfind('>') + 1 and not re.search(r'<h[234][^>]*>[^<]*$', before):
+                    m = mm
+                    break
+            if m:
+                h = h[:m.start()] + f'<a href="event-{v["slug"]}.html">{m.group(1)}</a>' + h[m.end():]
+                break
+    return h
+
+
 def lore_html(name, drop):
     src = f'{SRC}/Lore/{name}.docx'
     text = md(src, 'markdown')
@@ -126,22 +146,7 @@ def lore_html(name, drop):
     h = re.sub(r'<h4 id="[^"]*">', '<h4>', h)
     h = h.replace('<!-- -->', '').replace('--', '–')
     h = re.sub(r'<hr\s*/?>', '', h)
-    # Link mentions of other events, once each, outside tags
-    for v in EVENTS:
-        if v.get('doc') == name:
-            continue
-        for title in {v['title'], v['title'].replace('The ', '')}:
-            pat = re.compile(r'(?<![\w>])(' + re.escape(title) + r')(?![\w<])')
-            m = None
-            for mm in pat.finditer(h):
-                before = h[:mm.start()]
-                if before.rfind('<a ') <= before.rfind('</a>') and before.rfind('<') < before.rfind('>') + 1 and not re.search(r'<h[234][^>]*>[^<]*$', before):
-                    m = mm
-                    break
-            if m:
-                h = h[:m.start()] + f'<a href="event-{v["slug"]}.html">{m.group(1)}</a>' + h[m.end():]
-                break
-    return h
+    return link_titles(h, name)
 
 
 # ---------- images ----------
@@ -448,11 +453,59 @@ for c in COUNTRIES:
     if est:
         summary += f' The state in its current form dates from {est}.'
     tl = ("<h2>In the timeline</h2><ol class='tl'>" + chron + "</ol>") if chron else "<p class='small'>The timeline does not mention this country yet.</p>"
-    body = (f'<section class="head"><div class="wrap"><p class="crumb"><a href="countries.html">Countries</a> · '
-            f'<a href="countries.html#{slugify(c["region"])}">{E(c["region"])}</a></p><h1>{E(c["display"])}</h1></div></section>'
-            f'<div class="wrap split"><article class="prose"><p>{E(summary)}</p>{tl}</article>'
-            f'<aside><dl class="info">{info}</dl>{figure_map(2025, "The world in 2025")}<p class="small">{'Source: 2025 map. Not yet in the List of Leaders 2025: leaders and dates are provisional.' if c.get('extra') else 'Source: List of Leaders 2025.'}</p></aside></div>')
+    if c['Name'] in NATION_SHEETS:
+        cfgn = NATION_SHEETS[c['Name']]
+        box, art, fields = nation.render(c, cfgn, SRC, OUT, HERE, TMP, link_titles)
+        fam_links = ' · '.join(f'<a href="person-{nation._slug(d)}.html">{E(d)}</a>' for d in cfgn.get('family_docs', []) if os.path.exists(f'{SRC}/{cfgn.get("family_dir", "")}/{d}.odt'))
+        if fam_links:
+            art = art.replace('<div class="rulers">', f'<p>Imperial family: {fam_links}</p><div class="rulers">', 1)
+        tlh = ("<details class='tl-all'><summary><h2>In the timeline <small>" + str(len(c['chron'])) + " entries</small></h2></summary><ol class='tl'>" + chron + "</ol></details>") if chron else ''
+        body = (f'<section class="head"><div class="wrap"><p class="crumb"><a href="countries.html">Countries</a> · '
+                f'<a href="countries.html#{slugify(c["region"])}">{E(c["region"])}</a></p><h1>{E(c["display"])}</h1>'
+                f'<p class="lede">{E(fields.get("Official Name", ""))}</p></div></section>'
+                f'<div class="wrap nation">{box}<article class="prose"><p class="intro">{E(summary)}</p>{art}{tlh}'
+                f'{figure_map(2025, "The world in 2025")}<p class="small">Sources: {E(c["Name"])} country sheet; List of Leaders 2025; Timeline.</p></article></div>')
+    else:
+        body = (f'<section class="head"><div class="wrap"><p class="crumb"><a href="countries.html">Countries</a> · '
+                f'<a href="countries.html#{slugify(c["region"])}">{E(c["region"])}</a></p><h1>{E(c["display"])}</h1></div></section>'
+                f'<div class="wrap split"><article class="prose"><p>{E(summary)}</p>{tl}</article>'
+                f'<aside><dl class="info">{info}</dl>{figure_map(2025, "The world in 2025")}<p class="small">{'Source: 2025 map. Not yet in the List of Leaders 2025: leaders and dates are provisional.' if c.get('extra') else 'Source: List of Leaders 2025.'}</p></aside></div>')
     page(f'country-{c["slug"]}.html', c['display'], body, f'{c["display"]} in Orbis Napoleonicus, 2025.', 'countries.html')
+
+
+# ---------- people (rulers and family of nations with a detailed sheet) ----------
+for cname, cfg in NATION_SHEETS.items():
+    ctry = BYNAME[cname]
+    fam = cfg.get('family_dir')
+    if not fam:
+        continue
+    rulers = cfg.get('_rulers', [])
+    extras = [(d, nation._slug(d)) for d in cfg.get('family_docs', []) if os.path.exists(f'{SRC}/{fam}/{d}.odt')]
+    see_also = ' · '.join(f'<a href="person-{s}.html">{E(d)}</a>' for d, s in extras)
+    for i, (name, dates, desc, pic) in enumerate(rulers):
+        p = f'{SRC}/{fam}/{name}.odt'
+        if not os.path.exists(p):
+            continue
+        _, sub, h = nation.doc_html(p, TMP, link_titles)
+        prev = f'<a href="person-{nation._slug(rulers[i-1][0])}.html">← {E(rulers[i-1][0])}</a>' if i else '<span></span>'
+        nxt = f'<a href="person-{nation._slug(rulers[i+1][0])}.html">{E(rulers[i+1][0])} →</a>' if i < len(rulers) - 1 else '<span></span>'
+        img_html = f'<img class="portrait" src="{pic}" alt="Portrait of {E(name)}">' if pic else ''
+        box = (f'<aside class="infobox"><p class="ib-name">{E(name)}</p>{img_html}<table>'
+               f'<tr><th>Reign</th><td>{E(dates)}</td></tr><tr><th>Country</th><td><a href="country-{ctry["slug"]}.html">{E(ctry["display"])}</a></td></tr>'
+               f'<tr><th>Dynasty</th><td>House of Bonaparte</td></tr></table><p class="small">{E(desc)}</p></aside>')
+        body = (f'<section class="head"><div class="wrap"><p class="crumb"><a href="country-{ctry["slug"]}.html">{E(ctry["display"])}</a> · Monarchs</p>'
+                f'<h1>{E(name)}</h1>{f"<p class=lede>{E(sub)}</p>" if sub else ""}</div></section>'
+                f'<div class="wrap nation">{box}<article class="prose">{h}<p class="small">See also: {see_also}</p>'
+                f'<nav class="pager">{prev}{nxt}</nav><p class="small">Source: {E(name)} (imperial family sheet).</p></article></div>')
+        page(f'person-{nation._slug(name)}.html', name, body, f'{name}, {dates}, ruler of {ctry["display"]} in Orbis Napoleonicus.', 'countries.html')
+    for d, s in extras:
+        title, sub, h = nation.doc_html(f'{SRC}/{fam}/{d}.odt', TMP, link_titles)
+        title = title or d
+        others = ' · '.join(f'<a href="person-{s2}.html">{E(d2)}</a>' for d2, s2 in extras if s2 != s)
+        body = (f'<section class="head"><div class="wrap"><p class="crumb"><a href="country-{ctry["slug"]}.html">{E(ctry["display"])}</a> · Imperial family</p>'
+                f'<h1>{E(title)}</h1>{f"<p class=lede>{E(sub)}</p>" if sub else ""}</div></section>'
+                f'<div class="wrap"><article class="prose">{h}<p class="small">See also: {others}</p></article></div>')
+        page(f'person-{s}.html', title, body, f'{title} in Orbis Napoleonicus.', 'countries.html')
 
 # ---------- maps ----------
 body = '<section class="head"><div class="wrap"><h1>Atlas</h1><p class="lede">Political maps of the world from the Treaty of Vienna to the present day. Open a map to see it at full size with its list of states.</p></div></section><div class="wrap eras">' + ''.join(
@@ -501,7 +554,7 @@ json.dump({
               {'src': 'img/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'}],
 }, open(f'{OUT}/manifest.webmanifest', 'w'), indent=1)
 files = sorted(os.path.relpath(os.path.join(d, f), OUT) for d, _, fs in os.walk(OUT) for f in fs if f != 'sw.js')
-core = [f for f in files if not f.startswith('img/maps/')]
+core = [f for f in files if not f.startswith(('img/maps/', 'audio/'))]
 ver = hashlib.sha1(''.join(hashlib.sha1(open(f'{OUT}/{f}', 'rb').read()).hexdigest() + f for f in core).encode()).hexdigest()[:10]
 sw = open(f'{HERE}/sw.js').read().replace('__VERSION__', ver).replace('__CORE__', json.dumps(core))
 open(f'{OUT}/sw.js', 'w').write(sw)
