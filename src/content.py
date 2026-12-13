@@ -209,11 +209,5 @@ TL_ALIAS = {
     'Cuba': [r'Cuba'],
 }
 
-# States on the 2025 map that have no row in the List of Leaders 2025 (proposed values, Dec 2026,
-# modelled on the other British dominions and on OTL office-holders as the LDR does).
-EXTRA_COUNTRIES = [
-    {'region': 'North America', 'Name': 'Jamaica', 'Capital': 'Kingston', 'Leader': 'Patrick Allen',
-     'Head of Government': 'Andrew Holness', 'Political Status': 'Dominion', 'Established': '1972', 'Status': 'British Dominion'},
-    {'region': 'Asia', 'Name': 'Malaysia', 'Capital': 'Kuala Lumpur', 'Leader': 'Sultan Ibrahim',
-     'Head of Government': 'Anwar Ibrahim', 'Political Status': 'Federal Constitutional Monarchy', 'Established': '1963', 'Status': 'Monarchy'},
-]
+# States on the 2025 map that have no row in the List of Leaders 2025 (provisional values shown as such).
+EXTRA_COUNTRIES = []
