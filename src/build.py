@@ -3,7 +3,7 @@ Usage: python3 -I build.py <sources dir> <out dir>"""
 import html, json, os, re, shutil, subprocess, sys, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parse_tl import parse
-from content import ERAS, EVENTS, MAPS, MAP_ALIAS, LONG_NAME, TL_ALIAS
+from content import ERAS, EVENTS, MAPS, MAP_ALIAS, LONG_NAME, TL_ALIAS, EXTRA_COUNTRIES
 import docx, unicodedata
 from docx.table import Table
 from docx.text.paragraph import Paragraph
@@ -375,6 +375,8 @@ for el in _d.element.body.iterchildren():
             if row.get('Name'):
                 row['region'] = _sec
                 COUNTRIES.append(row)
+for x in EXTRA_COUNTRIES:
+    COUNTRIES.append(dict(x, extra=True))
 BYNAME = {}
 for c in COUNTRIES:
     c['display'] = LONG_NAME.get(c['Name'], c['Name'])
@@ -449,7 +451,7 @@ for c in COUNTRIES:
     body = (f'<section class="head"><div class="wrap"><p class="crumb"><a href="countries.html">Countries</a> · '
             f'<a href="countries.html#{slugify(c["region"])}">{E(c["region"])}</a></p><h1>{E(c["display"])}</h1></div></section>'
             f'<div class="wrap split"><article class="prose"><p>{E(summary)}</p>{tl}</article>'
-            f'<aside><dl class="info">{info}</dl>{figure_map(2025, "The world in 2025")}<p class="small">Source: List of Leaders 2025.</p></aside></div>')
+            f'<aside><dl class="info">{info}</dl>{figure_map(2025, "The world in 2025")}<p class="small">{'Source: 2025 map. Not yet in the List of Leaders 2025: leaders and dates are provisional.' if c.get('extra') else 'Source: List of Leaders 2025.'}</p></aside></div>')
     page(f'country-{c["slug"]}.html', c['display'], body, f'{c["display"]} in Orbis Napoleonicus, 2025.', 'countries.html')
 
 # ---------- maps ----------
