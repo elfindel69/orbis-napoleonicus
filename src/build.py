@@ -492,11 +492,11 @@ for cname, cfg in NATION_SHEETS.items():
         img_html = f'<img class="portrait" src="{pic}" alt="Portrait of {E(name)}">' if pic else ''
         box = (f'<aside class="infobox"><p class="ib-name">{E(name)}</p>{img_html}<table>'
                f'<tr><th>Reign</th><td>{E(dates)}</td></tr><tr><th>Country</th><td><a href="country-{ctry["slug"]}.html">{E(ctry["display"])}</a></td></tr>'
-               f'<tr><th>Dynasty</th><td>House of Bonaparte</td></tr></table><p class="small">{E(desc)}</p></aside>')
+               f'<tr><th>Dynasty</th><td>{E(cfg.get("dynasty", ""))}</td></tr></table><p class="small">{E(desc)}</p></aside>')
         body = (f'<section class="head"><div class="wrap"><p class="crumb"><a href="country-{ctry["slug"]}.html">{E(ctry["display"])}</a> · Monarchs</p>'
                 f'<h1>{E(name)}</h1>{f"<p class=lede>{E(sub)}</p>" if sub else ""}</div></section>'
-                f'<div class="wrap nation">{box}<article class="prose">{h}<p class="small">See also: {see_also}</p>'
-                f'<nav class="pager">{prev}{nxt}</nav><p class="small">Source: {E(name)} (imperial family sheet).</p></article></div>')
+                f'<div class="wrap nation">{box}<article class="prose">{h}{f"<p class=small>See also: {see_also}</p>" if see_also else ""}'
+                f'<nav class="pager">{prev}{nxt}</nav><p class="small">Source: {E(name)} ({E(ctry["display"])} imperial family sheet).</p></article></div>')
         page(f'person-{nation._slug(name)}.html', name, body, f'{name}, {dates}, ruler of {ctry["display"]} in Orbis Napoleonicus.', 'countries.html')
     for d, s in extras:
         title, sub, h = nation.doc_html(f'{SRC}/{fam}/{d}.odt', TMP, link_titles)
